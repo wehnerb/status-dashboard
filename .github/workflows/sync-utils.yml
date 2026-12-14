@@ -1,0 +1,173 @@
+# ============================================================
+# .github/workflows/sync-utils.yml  --  status-dashboard
+#
+# Copies the shared utility modules from ffd-station-display-utils
+# into src/shared/ and promotes the change to main:
+#   sync branch -> pull request to main -> merge -> start deploy.
+#
+# DIFFERENCES FROM THE OTHER WORKER REPOSITORIES
+#   - There is no staging branch in this repository, so the pull
+#     request targets main directly (there is no "merge staging
+#     into main" step).
+#   - Merges made with the built-in GITHUB_TOKEN do not start other
+#     workflows, so the last step starts deploy.yml by hand
+#     (workflow_dispatch) so the Worker receives the new code.
+#   - A failed step stops the run (red X) instead of being hidden,
+#     so a green check means the sync really happened.
+#
+# Triggered by the utils repo (repository_dispatch, event type
+# utils-updated) or by hand (workflow_dispatch). This file must live
+# on the default branch (main) for those triggers to run. The
+# repository name is read from github.repository, so nothing in this
+# file is specific to one repository.
+#
+# Requirement: Settings -> Actions -> General -> Workflow permissions
+# must allow GitHub Actions to create and approve pull requests.
+# ============================================================
+name: Sync shared utils
+
+on:
+  workflow_dispatch:
+  repository_dispatch:
+    types: [utils-updated]
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      # ---- Check out this repository's main branch ----
+      - name: Checkout main branch
+        uses: actions/checkout@v4.2.2
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      # ---- Check out the shared utilities (source of truth) ----
+      - name: Checkout utils repo
+        uses: actions/checkout@v4.2.2
+        with:
+          repository: wehnerb/ffd-station-display-utils
+          ref: staging
+          path: .utils-source
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      # ---- Read and validate the utils version ----
+      - name: Read version
+        id: version
+        run: |
+          VERSION="$(cat .utils-source/VERSION)"
+          if ! [[ "$VERSION" =~ ^[0-9A-Za-z._-]+$ ]]; then
+            echo "::error::Unexpected content in the utils VERSION file."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # ---- Replace src/shared with the current utils ----
+      - name: Copy utils into src/shared
+        run: |
+          mkdir -p src/shared
+          rm -rf src/shared/*
+          cp -r .utils-source/utils/. src/shared/
+          cp .utils-source/VERSION src/shared/VERSION
+          rm -rf .utils-source
+
+      # ---- Stop quietly when nothing changed ----
+      - name: Check for changes
+        id: changes
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Exit if no changes
+        if: steps.changes.outputs.changed == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: echo "Already up to date with v${VERSION}. No pull request needed."
+
+      # ---- Commit on a sync branch ----
+      - name: Commit changes
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -b "sync-utils-v${VERSION}"
+          git add src/shared/
+          git commit -m "chore: sync shared utils to v${VERSION}"
+
+      - name: Push branch
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: git push origin "sync-utils-v${VERSION}" --force
+
+      # ---- Open the pull request (skip if one is already open) ----
+      - name: Open PR targeting main
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          BRANCH="sync-utils-v${VERSION}"
+          OPEN_COUNT="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq 'length')"
+          if [ "$OPEN_COUNT" = "0" ]; then
+            gh pr create \
+              --repo "$GITHUB_REPOSITORY" \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore: sync shared utils to v${VERSION}" \
+              --body "Automated sync from ffd-station-display-utils v${VERSION}."
+          else
+            echo "A pull request for $BRANCH is already open - skipping."
+          fi
+
+      # ---- Merge the pull request (up to three attempts) ----
+      - name: Auto-merge sync branch to main
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          BRANCH="sync-utils-v${VERSION}"
+          MERGED=false
+          for ATTEMPT in 1 2 3; do
+            sleep 5
+            if gh pr merge "$BRANCH" --merge --repo "$GITHUB_REPOSITORY"; then
+              MERGED=true
+              break
+            fi
+            echo "Merge attempt $ATTEMPT failed - retrying."
+          done
+          if [ "$MERGED" != "true" ]; then
+            echo "::error::Could not merge the sync pull request. It was left open."
+            exit 1
+          fi
+
+      # ---- Start the deploy workflow (merges by GITHUB_TOKEN do not) ----
+      - name: Start the deploy workflow
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          if gh workflow run deploy.yml --ref main --repo "$GITHUB_REPOSITORY"; then
+            echo "Started deploy.yml on main."
+          else
+            echo "::warning::Could not start deploy.yml. Run it by hand: Actions -> Deploy -> Run workflow (branch main)."
+          fi
+
+      # ---- Clean up the sync branch (may already be deleted) ----
+      - name: Delete sync branch
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git push origin --delete "sync-utils-v${VERSION}" \
+            && echo "Deleted sync branch sync-utils-v${VERSION}." \
+            || echo "Branch already deleted or not found - skipping."
