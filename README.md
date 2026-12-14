@@ -105,8 +105,9 @@ repositories because there is no staging branch):
 This repository's Actions settings must allow GitHub Actions to create and
 approve pull requests (Settings -> Actions -> General).
 
-The status green (`STATUS_OK_COLOR`) is the one color defined locally because
-no green token exists in shared utils yet. It is a candidate to move there.
+All status-light colors come from `src/shared/status-colors.js` (shared
+utils). To change a status color, change it in the utils repository, not here.
+Only font weights 400 and 700 are used, matching the other Worker repositories.
 
 ## Moving to a new Cloudflare or GitHub account
 

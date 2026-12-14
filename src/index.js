@@ -67,18 +67,21 @@ import {
   BORDER_SUBTLE,
   BORDER_STRONG,
   CARD_BASE,
-  CARD_RECESSED,
   CARD_HEADER,
 } from './shared/colors.js';
 
 import {
-  ALERT_WARNING_BG,
-  ALERT_WARNING_BORDER,
-  ALERT_WARNING_TEXT,
-  ALERT_ADVISORY_BG,
-  ALERT_ADVISORY_BORDER,
-  ALERT_ADVISORY_TEXT,
-} from './shared/alert-colors.js';
+  STATUS_OK_COLOR,
+  STATUS_OK_BG,
+  STATUS_OK_TEXT,
+  STATUS_DEGRADED_COLOR,
+  STATUS_DEGRADED_BG,
+  STATUS_DEGRADED_TEXT,
+  STATUS_DOWN_COLOR,
+  STATUS_DOWN_BG,
+  STATUS_DOWN_TEXT,
+  STATUS_SKIPPED_COLOR,
+} from './shared/status-colors.js';
 
 // ============================================================
 // CONFIGURATION  --  everything you would normally change
@@ -141,10 +144,6 @@ const PAGE_TITLE = 'FFD Station Displays — Worker Status';
 const CHECK_OK_PREFIX      = 'reachable';
 const CHECK_SKIPPED_PREFIX = 'skipped';
 
-// Status green. No green token exists in ffd-station-display-utils
-// yet. Candidate to move there as a shared status-colors module;
-// until then it is defined once, here.
-const STATUS_OK_COLOR = '#3dbb6b';
 
 // ============================================================
 // STATE DEFINITIONS  --  colors come from shared utils
@@ -160,22 +159,22 @@ const STATE_META = {
     label: 'Healthy',
     rank: 0,
     color: STATUS_OK_COLOR,
-    bg: CARD_RECESSED,
-    text: TEXT_PRIMARY,
+    bg: STATUS_OK_BG,
+    text: STATUS_OK_TEXT,
   },
   degraded: {
     label: 'Degraded',
     rank: 1,
-    color: ALERT_ADVISORY_BORDER,
-    bg: ALERT_ADVISORY_BG,
-    text: ALERT_ADVISORY_TEXT,
+    color: STATUS_DEGRADED_COLOR,
+    bg: STATUS_DEGRADED_BG,
+    text: STATUS_DEGRADED_TEXT,
   },
   down: {
     label: 'Down',
     rank: 2,
-    color: ALERT_WARNING_BORDER,
-    bg: ALERT_WARNING_BG,
-    text: ALERT_WARNING_TEXT,
+    color: STATUS_DOWN_COLOR,
+    bg: STATUS_DOWN_BG,
+    text: STATUS_DOWN_TEXT,
   },
 };
 
@@ -186,8 +185,8 @@ const CHECK_FAILING = 'failing';
 
 const CHECK_COLORS = {
   ok:      STATUS_OK_COLOR,
-  skipped: TEXT_TERTIARY,
-  failing: ALERT_WARNING_BORDER,
+  skipped: STATUS_SKIPPED_COLOR,
+  failing: STATUS_DOWN_COLOR,
 };
 
 // ============================================================
@@ -602,26 +601,26 @@ function buildCss() {
     '.sub{margin:8px 0 14px;color:' + TEXT_SECONDARY + ';font-size:.9rem}' +
     '.sub a{color:' + TEXT_PRIMARY + '}' +
     '.banner{display:flex;align-items:center;gap:10px;padding:12px 14px;margin-bottom:16px;' +
-    'border:1px solid ' + BORDER_STRONG + ';border-left-width:6px;border-radius:6px;font-size:1.15rem;font-weight:600}' +
-    '.warn{margin:0 0 14px;padding:10px 12px;border-radius:6px;background:' + ALERT_ADVISORY_BG +
-    ';color:' + ALERT_ADVISORY_TEXT + ';border-left:4px solid ' + ALERT_ADVISORY_BORDER + '}' +
+    'border:1px solid ' + BORDER_STRONG + ';border-left-width:6px;border-radius:6px;font-size:1.15rem;font-weight:700}' +
+    '.warn{margin:0 0 14px;padding:10px 12px;border-radius:6px;background:' + STATUS_DEGRADED_BG +
+    ';color:' + STATUS_DEGRADED_TEXT + ';border-left:4px solid ' + STATUS_DEGRADED_COLOR + '}' +
     '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}' +
     '.card{background:' + CARD_BASE + ';border:1px solid ' + BORDER_SUBTLE + ';border-radius:8px;overflow:hidden}' +
     '.card h2{margin:0;padding:10px 14px;font-size:1.05rem;background:' + CARD_HEADER + '}' +
     '.env{margin:10px;padding:8px 10px;border-left:5px solid;border-radius:4px}' +
     '.env-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}' +
-    '.env-name{font-weight:600}' +
+    '.env-name{font-weight:700}' +
     '.env-state{font-weight:700;letter-spacing:.02em}' +
     '.env-right{display:inline-flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap}' +
     '.env-meta{color:' + TEXT_TERTIARY + ';font-size:.8rem}' +
     '.env-link{color:' + TEXT_SECONDARY + ';font-size:.8rem}' +
-    '.env-msg{margin:6px 0 2px;font-weight:600;font-size:.9rem}' +
+    '.env-msg{margin:6px 0 2px;font-weight:700;font-size:.9rem}' +
     '.env-note{margin:6px 0 0;color:' + TEXT_TERTIARY + ';font-size:.82rem}' +
     '.checks{list-style:none;margin:6px 0 0;padding:0}' +
     '.check{display:flex;align-items:flex-start;gap:8px;font-size:.85rem;padding:2px 0;color:' + TEXT_SECONDARY + '}' +
     '.check .light{margin-top:5px;width:8px;height:8px}' +
-    '.check-failing{color:' + ALERT_WARNING_TEXT + ';font-weight:600}' +
-    '.check-name{font-weight:600}' +
+    '.check-failing{color:' + STATUS_DOWN_TEXT + ';font-weight:700}' +
+    '.check-name{font-weight:700}' +
     '.light{display:inline-block;flex:0 0 auto;width:14px;height:14px;border-radius:50%}' +
     '.foot{margin-top:18px;color:' + TEXT_TERTIARY + ';font-size:.8rem}'
   );
