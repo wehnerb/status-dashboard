@@ -109,10 +109,14 @@ no green token exists in shared utils yet. It is a candidate to move there.
 - **A card says "Request failed" or "No response within 8 seconds":** open the
   card's `raw` link. If it also fails there, the monitored Worker is down. If
   it loads in a browser but fails here, see the next item.
-- **Every card fails with a Cloudflare error such as 1042:** Cloudflare can
-  block a Worker from calling another Worker over its public workers.dev URL.
-  The fix is to switch the probes to service bindings (one `[[services]]`
-  entry per monitored Worker in `wrangler.toml`).
+- **Every card is Down with HTTP 404 (or a Cloudflare error such as 1042):**
+  By default Cloudflare does not let a Worker call another Worker on the same
+  account over its public workers.dev URL. `wrangler.toml` therefore sets
+  `compatibility_flags = ["global_fetch_strictly_public"]`; if that line is
+  ever removed, every card fails this way. The unreadable-response message
+  shows the first part of what was received. If the flag is not enough, the
+  alternative is a service binding (one `[[services]]` entry per monitored
+  Worker in `wrangler.toml`).
 - **A check shows red but the Worker's own page looks fine:** the check text is
   copied verbatim from that Worker's `/healthz`; read it for the cause (for
   example a 401 from a rotated credential).

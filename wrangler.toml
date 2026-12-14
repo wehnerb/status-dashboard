@@ -18,6 +18,13 @@ name                = "status-dashboard"
 main                = "src/index.js"
 compatibility_date  = "2024-09-23"
 
+# Required. Lets fetch() call the other Workers on this account's
+# workers.dev subdomain over their public URLs. Without this flag
+# Cloudflare treats those calls as same-zone subrequests and they
+# fail (seen as HTTP 404 with no /healthz content). The alternative
+# is one service binding per monitored Worker.
+compatibility_flags = ["global_fetch_strictly_public"]
+
 # No secrets are required for this Worker.
 # Every /healthz endpoint it reads is public and needs no
 # authentication. If a /healthz endpoint ever moves behind
