@@ -1,1 +1,119 @@
 # status-dashboard
+
+One page that shows the `/healthz` result of every Fargo Fire Department
+station display Worker (production **and** staging) as a status light, plus
+the exact message from any check that is not passing.
+
+- **Live page:** `https://status-dashboard.bwehner.workers.dev/`
+- **Its own health endpoint:** `https://status-dashboard.bwehner.workers.dev/healthz`
+- **Platform:** Cloudflare Workers (free tier), deployed by GitHub Actions
+- **Environments:** production only. There is intentionally no staging
+  environment; this tool cannot affect the station displays.
+
+## How it works
+
+1. A visitor opens `/`.
+2. The Worker requests `/healthz` from every Worker listed in
+   `WORKER_NAMES` (both `ENVIRONMENTS`) in parallel, with an 8 second timeout.
+3. Each plain-text response is parsed (one `key: value` per line):
+
+   ```
+   status: healthy | degraded
+   worker: <name>
+   <check-name>: reachable | skipped (...) | <failure text>
+   ```
+
+   Line order is not assumed. Lines without a colon are ignored. Any line
+   other than `status` and `worker` is treated as a dependency check, so new
+   checks appear automatically with no code change here.
+4. Each endpoint gets a state:
+
+   | State | Light | Meaning |
+   |-------|-------|---------|
+   | Healthy | green | `status: healthy` and no failing check |
+   | Degraded | yellow | `status: degraded`, or healthy but a check is failing |
+   | Down | red | no response, timeout, network error, unreadable body, or any other reported status |
+
+   A check is *ok* if its value starts with `reachable`, *skipped* (gray,
+   never a failure) if it starts with `skipped`, and *failing* otherwise.
+   The HTTP status code is displayed for information; the body decides health.
+5. The finished page is reused for `CACHE_SECONDS` (10) to protect the
+   account's daily request limit and any upstream service a `/healthz`
+   contacts. Set it to `0` for always-live results.
+
+The page contains no JavaScript. All text received from other Workers is
+HTML-escaped and length-limited. Times are shown in Central time.
+
+## Configuration
+
+Everything you would normally change is in the **CONFIGURATION** block at the
+top of `src/index.js`:
+
+| Setting | Purpose |
+|---------|---------|
+| `WORKERS_SUBDOMAIN` | workers.dev subdomain (`bwehner`) |
+| `WORKER_NAMES` | Workers to monitor |
+| `ENVIRONMENTS` | Environments to check and their hostname suffix |
+| `FETCH_TIMEOUT_MS` | Time allowed per `/healthz` |
+| `CACHE_SECONDS` | Result reuse window (0 = always live) |
+| `MAX_SUBREQUESTS` | Safety cap (free plan allows 50 subrequests per request) |
+
+### Adding a new Worker to the page
+
+Add its name to `WORKER_NAMES`, then commit to a branch and open a pull
+request to `main`. Merging deploys it. The new Worker's `/healthz` must use
+the `key: value` format above.
+
+## Request cost
+
+One uncached page load = 1 request to this Worker + 1 request per monitored
+endpoint (currently 9 Workers x 2 environments = 18). With the cache, repeated
+loads inside the cache window cost nothing extra. The page is noindex and
+`robots.txt` disallows crawlers, but the URL is public, so the cache is the
+protection against refresh spam.
+
+## Deployment
+
+Pushing or merging to `main` runs `.github/workflows/deploy.yml`, which runs
+`wrangler deploy`. Pull requests are not deployed. Required GitHub repository
+secrets:
+
+- `CLOUDFLARE_API_TOKEN` (Workers edit permission)
+- `CLOUDFLARE_ACCOUNT_ID`
+
+No Worker secrets are needed; every `/healthz` URL is public. If a `/healthz`
+ever moves behind authentication, add the credential as a Worker secret and
+send it from `probeTarget()` in `src/index.js` (never hardcode it).
+
+## Shared utilities
+
+`src/shared/` is synced from the `ffd-station-display-utils` repository.
+**Do not edit those files here;** they are overwritten on the next sync. This
+repository must be listed in that repository's sync workflow
+(`notify-workers.yml`) to receive updates.
+
+The status green (`STATUS_OK_COLOR`) is the one color defined locally because
+no green token exists in shared utils yet. It is a candidate to move there.
+
+## Moving to a new Cloudflare or GitHub account
+
+1. Copy this repository to the new GitHub account.
+2. Create a Cloudflare API token with Workers edit permission and add it, plus
+   the account ID, as the two repository secrets above.
+3. Change `WORKERS_SUBDOMAIN` in `src/index.js` to the new account's
+   workers.dev subdomain, and update `WORKER_NAMES` if Worker names changed.
+4. Push to `main`. The workflow deploys the Worker.
+
+## Troubleshooting
+
+- **A card says "Request failed" or "No response within 8 seconds":** open the
+  card's `raw` link. If it also fails there, the monitored Worker is down. If
+  it loads in a browser but fails here, see the next item.
+- **Every card fails with a Cloudflare error such as 1042:** Cloudflare can
+  block a Worker from calling another Worker over its public workers.dev URL.
+  The fix is to switch the probes to service bindings (one `[[services]]`
+  entry per monitored Worker in `wrangler.toml`).
+- **A check shows red but the Worker's own page looks fine:** the check text is
+  copied verbatim from that Worker's `/healthz`; read it for the cause (for
+  example a 401 from a rotated credential).
+- **Page looks stale:** results are reused for `CACHE_SECONDS`; wait and refresh.
