@@ -126,6 +126,7 @@ const CACHE_SECONDS = 10;
 // Safety limits for text received from other Workers.
 const MAX_BODY_CHARS          = 4096;  // read at most this much of a body
 const MAX_VALUE_DISPLAY_CHARS = 300;   // show at most this much per value
+const SNIPPET_CHARS           = 160;   // body preview length for unreadable responses
 
 // The free plan allows 50 subrequests per request. Stay below.
 const MAX_SUBREQUESTS = 45;
@@ -215,6 +216,22 @@ function truncate(value, maxChars) {
     return text;
   }
   return text.slice(0, maxChars) + '…';
+}
+
+// Turn a response body into one short, readable line for display
+// when it could not be parsed (for example a Cloudflare error
+// page). Tags are removed and whitespace is collapsed. The result
+// is still plain text and is HTML-escaped when rendered.
+function makeSnippet(body) {
+  if (typeof body !== 'string') {
+    return '';
+  }
+  var text = body
+    .slice(0, MAX_BODY_CHARS)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return truncate(text, SNIPPET_CHARS);
 }
 
 // Build the public /healthz URL for one Worker in one environment.
@@ -403,12 +420,18 @@ async function probeTarget(workerName, environment) {
     result.message = verdict.message;
     result.checks = parsed.checks;
 
-    // Unreadable body: include the HTTP code to aid debugging.
+    // Unreadable body: include the HTTP code and a short preview of
+    // what was received (for example a Cloudflare error page) to aid
+    // debugging.
     if (parsed.status === null) {
       result.message =
         'Response (HTTP ' +
         response.status +
         ') had no "status:" line, so it could not be read.';
+      var snippet = makeSnippet(bodyText);
+      if (snippet !== '') {
+        result.message += ' Received: ' + snippet;
+      }
     }
   } catch (err) {
     result.ms = Date.now() - startedAt;
