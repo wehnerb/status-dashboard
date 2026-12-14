@@ -316,6 +316,11 @@ function parseHealthz(body) {
   return result;
 }
 
+// Word a count of checks correctly ("1 check", "2 checks").
+function countChecks(count) {
+  return count + (count === 1 ? ' check' : ' checks');
+}
+
 // Decide the Worker's overall state from a parsed response.
 // Returns { state, message } where message explains any
 // non-healthy result in one line (empty string when healthy).
@@ -338,8 +343,9 @@ function classify(parsed) {
         state: STATE_DEGRADED,
         message:
           'Reports healthy, but ' +
-          failing.length +
-          ' check(s) are failing.',
+          countChecks(failing.length) +
+          (failing.length === 1 ? ' is' : ' are') +
+          ' failing.',
       };
     }
     return { state: STATE_OK, message: '' };
@@ -350,7 +356,7 @@ function classify(parsed) {
       state: STATE_DEGRADED,
       message:
         failing.length > 0
-          ? failing.length + ' check(s) failing.'
+          ? countChecks(failing.length) + ' failing.'
           : 'Reports degraded with no failing check listed.',
     };
   }
