@@ -88,9 +88,22 @@ send it from `probeTarget()` in `src/index.js` (never hardcode it).
 ## Shared utilities
 
 `src/shared/` is synced from the `ffd-station-display-utils` repository.
-**Do not edit those files here;** they are overwritten on the next sync. This
-repository must be listed in that repository's sync workflow
-(`notify-workers.yml`) to receive updates.
+**Do not edit those files here;** they are overwritten on the next sync.
+
+How the sync works for this repository (it differs from the other Worker
+repositories because there is no staging branch):
+
+1. `notify-workers.yml` in the utils repository sends a `utils-updated` event
+   to this repository. This repository must be in that file's `REPOS` list,
+   and the `WORKER_REPO_DISPATCH_TOKEN` token must have access to it.
+2. `.github/workflows/sync-utils.yml` copies the shared modules into
+   `src/shared/`, opens a pull request to `main`, and merges it.
+3. Changes made by GitHub Actions with the built-in token do not start the
+   deploy workflow, so the sync workflow starts `deploy.yml` itself
+   (`workflow_dispatch`). Confirm in the Actions tab that a deploy ran.
+
+This repository's Actions settings must allow GitHub Actions to create and
+approve pull requests (Settings -> Actions -> General).
 
 The status green (`STATUS_OK_COLOR`) is the one color defined locally because
 no green token exists in shared utils yet. It is a candidate to move there.

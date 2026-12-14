@@ -8,7 +8,10 @@
 #   main -> status-dashboard.bwehner.workers.dev
 #
 # Pull requests are NOT deployed; only a push/merge to main
-# triggers a deployment.
+# triggers a deployment. The workflow can also be started by hand
+# (Actions -> Deploy -> Run workflow, branch main) and is started
+# automatically by sync-utils.yml after a shared-utils sync,
+# because merges made by GitHub Actions do not start workflows.
 #
 # Required GitHub repository secrets (Settings -> Secrets and
 # variables -> Actions):
@@ -26,10 +29,13 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 jobs:
   deploy:
     name: Deploy to Cloudflare Workers
+    # Safety: a manual run from any other branch must never deploy.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
