@@ -1,0 +1,9 @@
+# Wrangler local state and build output
+.wrangler/
+.dev.vars
+node_modules/
+dist/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

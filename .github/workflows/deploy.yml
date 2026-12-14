@@ -1,0 +1,46 @@
+# ============================================================
+# .github/workflows/deploy.yml  --  status-dashboard
+#
+# Automatic deployment pipeline for the status-dashboard
+# Cloudflare Worker.
+#
+# Branch strategy (no staging environment for this Worker):
+#   main -> status-dashboard.bwehner.workers.dev
+#
+# Pull requests are NOT deployed; only a push/merge to main
+# triggers a deployment.
+#
+# Required GitHub repository secrets (Settings -> Secrets and
+# variables -> Actions):
+#   CLOUDFLARE_API_TOKEN   - Cloudflare API token with Workers
+#                            edit permission
+#   CLOUDFLARE_ACCOUNT_ID  - Cloudflare account ID
+#
+# These are the same values used by the other Worker projects
+# in this system (they must be added to THIS repository too).
+# ============================================================
+
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    name: Deploy to Cloudflare Workers
+    runs-on: ubuntu-latest
+
+    steps:
+      # ---- Check out the repository ----
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ---- Deploy main branch to the production Worker ----
+      - name: Deploy to production
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy

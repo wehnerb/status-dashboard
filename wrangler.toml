@@ -1,0 +1,25 @@
+# ============================================================
+# wrangler.toml  --  status-dashboard
+#
+# Cloudflare Workers configuration for the FFD station display
+# status dashboard (one page showing every Worker's /healthz).
+#
+# Only ONE environment exists (production). There is no staging
+# environment for this Worker by design: it is an internal tool
+# and cannot affect the station displays.
+#
+#   (default)  -> status-dashboard.bwehner.workers.dev
+#
+# Deployment is handled automatically by GitHub Actions.
+# See .github/workflows/deploy.yml
+# ============================================================
+
+name                = "status-dashboard"
+main                = "src/index.js"
+compatibility_date  = "2024-09-23"
+
+# No secrets are required for this Worker.
+# Every /healthz endpoint it reads is public and needs no
+# authentication. If a /healthz endpoint ever moves behind
+# authentication, add the credential as a Worker secret and
+# send it from probeTarget() in src/index.js (never hardcode it).
